@@ -57,7 +57,7 @@
             const count = 420;
             const positions = new Float32Array(count * 3);
             const colors = new Float32Array(count * 3);
-            const palette = [new THREE.Color("#34d399"), new THREE.Color("#60a5fa"), new THREE.Color("#f8fafc"), new THREE.Color("#c084fc")];
+            const palette = [new THREE.Color("#ffffff"), new THREE.Color("#e4e4e7"), new THREE.Color("#a1a1aa"), new THREE.Color("#ffffff")];
 
             for (let i = 0; i < count; i++) {
                 positions[i * 3] = (Math.random() - 0.5) * 18;
@@ -163,7 +163,6 @@
         const R = 172;
         const cx = size / 2;
         const cy = size / 2;
-        const accentHex = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#34d399";
 
         const projected = [];
         for (let i = 0; i < points.length; i++) {
@@ -182,13 +181,14 @@
 
         projected.sort((a, b) => a.depth - b.depth);
 
-        ctx.shadowColor = accentHex;
+        // Pure white sphere with luminous white spots
+        ctx.shadowColor = "#ffffff";
         for (let i = 0; i < projected.length; i++) {
             const pt = projected[i];
             const glyphIdx = Math.min(glyphs.length - 1, Math.floor(pt.depth * glyphs.length));
-            const alpha = (0.24 + pt.depth * 0.76).toFixed(2);
-            ctx.shadowBlur = pt.depth > 0.65 ? 10 : 0;
-            ctx.fillStyle = pt.depth > 0.78 ? accentHex : `rgba(241, 245, 249, ${alpha})`;
+            const alpha = (0.28 + pt.depth * 0.72).toFixed(2);
+            ctx.shadowBlur = pt.depth > 0.6 ? 12 : 0;
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
             ctx.fillText(glyphs[glyphIdx], pt.sx, pt.sy);
         }
         ctx.shadowBlur = 0;
@@ -197,4 +197,112 @@
     }
 
     drawSphere();
+
+    // 6. Conway's Game of Life Simulation
+    const golCanvas = $("golCanvas");
+    if (!golCanvas) return;
+    const gCtx = golCanvas.getContext("2d");
+    const cellSize = 10;
+    const cols = Math.floor(golCanvas.width / cellSize);
+    const rows = Math.floor(golCanvas.height / cellSize);
+    let grid = Array.from({ length: rows }, () => Array(cols).fill(0));
+    let golRunning = !reducedMotion;
+    let golGenCount = 0;
+
+    function updateGenLabel() {
+        const el = $("golGen");
+        if (el) el.textContent = `GEN ${golGenCount}`;
+    }
+
+    window.seedGolGlider = function () {
+        grid = Array.from({ length: rows }, () => Array(cols).fill(0));
+        const gun = [
+            [5,1],[5,2],[6,1],[6,2],
+            [5,11],[6,11],[7,11],[4,12],[8,12],[3,13],[9,13],[3,14],[9,14],
+            [6,15],[4,16],[8,16],[5,17],[6,17],[7,17],[6,18],
+            [3,21],[4,21],[5,21],[3,22],[4,22],[5,22],[2,23],[6,23],[1,25],[2,25],[6,25],[7,25],
+            [3,35],[4,35],[3,36],[4,36]
+        ];
+        const ox = Math.max(2, Math.floor(cols / 2) - 24);
+        const oy = 3;
+        for (const [r, c] of gun) {
+            if (r + oy < rows && c + ox < cols) grid[r + oy][c + ox] = 1;
+        }
+        golGenCount = 0;
+        updateGenLabel();
+        drawGol();
+    };
+
+    window.randomizeGol = function () {
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                grid[r][c] = Math.random() < 0.24 ? 1 : 0;
+            }
+        }
+        golGenCount = 0;
+        updateGenLabel();
+        drawGol();
+    };
+
+    window.toggleGol = function () {
+        golRunning = !golRunning;
+        const btn = $("golToggleBtn");
+        if (btn) btn.textContent = golRunning ? "Pause" : "Play";
+    };
+
+    function stepGol() {
+        const next = Array.from({ length: rows }, () => Array(cols).fill(0));
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                let n = 0;
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (!dr && !dc) continue;
+                        const nr = (r + dr + rows) % rows;
+                        const nc = (c + dc + cols) % cols;
+                        n += grid[nr][nc];
+                    }
+                }
+                next[r][c] = grid[r][c] ? (n === 2 || n === 3 ? 1 : 0) : (n === 3 ? 1 : 0);
+            }
+        }
+        grid = next;
+        golGenCount++;
+        updateGenLabel();
+    }
+
+    function drawGol() {
+        gCtx.fillStyle = "#000000";
+        gCtx.fillRect(0, 0, golCanvas.width, golCanvas.height);
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (grid[r][c]) {
+                    gCtx.fillStyle = "rgba(255, 255, 255, 0.88)";
+                    gCtx.fillRect(c * cellSize + 1, r * cellSize + 1, cellSize - 2, cellSize - 2);
+                }
+            }
+        }
+    }
+
+    golCanvas.addEventListener("click", (e) => {
+        const rect = golCanvas.getBoundingClientRect();
+        const c = Math.floor(((e.clientX - rect.left) / rect.width) * cols);
+        const r = Math.floor(((e.clientY - rect.top) / rect.height) * rows);
+        for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+                const nr = (r + dr + rows) % rows;
+                const nc = (c + dc + cols) % cols;
+                grid[nr][nc] = 1;
+            }
+        }
+        drawGol();
+    });
+
+    seedGolGlider();
+    setInterval(() => {
+        if (golRunning) {
+            stepGol();
+            drawGol();
+        }
+    }, 95);
 })();

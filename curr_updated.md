@@ -68,3 +68,20 @@ Hmm that's pretty much ->
 5. Also use that attached screenshot as reference for color combination -> {Which will be updated in future anyway} 
 
 6. Final thing is to push to github {Master branch}.
+
+
+Update - 8 : status [Completed]
+
+
+Everything till now is -> Is looking great -> But there are many things to be updated -> Important}
+
+1. Upgrade the profile -> {Make it more detailed and informative } -> Like the user should get an good impression when he looks at his profile.
+-> Add these things to the profile , such as ; daily streak,his rating,number of algorithmic problems solved , Strongest topic, he can connect his github,linkedin , email -> {For more informative -> {??}}.
+
+And also his progress in his profile -> {Makes sense right}.
+
+2. Also the website looks like built by an AI -> {Doesn't have that vibe } -> {Use some animations and effects} -> For example : some scroll animations , and also -> {USe an different color combination for -> {Dashboard -> {The getstarted -> Feature }} Also change the landing page -> {Main color theme into black -> {Which would look good , and keep that sphere having -> {white color -> {Spotts} , Also add some competitive programming related animations  , and introduce conway's game of life simulation in the website -> {Which makes it -> More engaging . } } } } } . -> {Mainly focus on better ui/ux design for this update -> {Hmm that's it.}}
+
+3. Git push -> {Master branch}.
+
+

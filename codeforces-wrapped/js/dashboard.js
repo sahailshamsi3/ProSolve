@@ -96,12 +96,21 @@ function analyzeUser() {
     const solvedIds = new Set();
     const solvedByDay = {};
     const tagCounts = {};
+    const tagTried = {};
     const attemptedTags = new Set();
+    const diffBuckets = { "800–1100": 0, "1200–1500": 0, "1600–1900": 0, "2000+": 0 };
+    const seenProblems = new Set();
 
     for (const s of subs) {
         if (!s.problem || !s.problem.contestId || !s.problem.index) continue;
         const pid = `${s.problem.contestId}${String(s.problem.index).toUpperCase()}`;
-        for (const t of (s.problem.tags || [])) attemptedTags.add(t);
+        if (!seenProblems.has(pid)) {
+            seenProblems.add(pid);
+            for (const t of (s.problem.tags || [])) {
+                attemptedTags.add(t);
+                tagTried[t] = (tagTried[t] || 0) + 1;
+            }
+        }
         if (s.verdict === "OK") {
             if (!solvedIds.has(pid)) {
                 solvedIds.add(pid);
@@ -111,11 +120,16 @@ function analyzeUser() {
                 for (const t of (s.problem.tags || [])) {
                     tagCounts[t] = (tagCounts[t] || 0) + 1;
                 }
+                const r = s.problem.rating || 0;
+                if (r >= 2000) diffBuckets["2000+"]++;
+                else if (r >= 1600) diffBuckets["1600–1900"]++;
+                else if (r >= 1200) diffBuckets["1200–1500"]++;
+                else if (r > 0) diffBuckets["800–1100"]++;
             }
         }
     }
 
-    // 112-day (16x7) solved-problems heatmap
+    // 112-day (16x7) solved-problems heatmap + current daily streak
     const heat = [];
     let streak = 0, longest = 0, activeDays = 0;
     for (let i = 111; i >= 0; i--) {
@@ -128,6 +142,8 @@ function analyzeUser() {
         else streak = 0;
         heat.push({ n, label: d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) });
     }
+    const currentStreak = streak;
+    const strongestTopic = Object.entries(tagCounts).sort((a, b) => b[1] - a[1])[0] || null;
 
     // Daily Mission from PROBLEM_DB (5 tailored problems)
     const allDb = typeof PROBLEM_DB !== "undefined" ? PROBLEM_DB.flatMap(sec => sec.problems.map(p => ({ ...p, section: sec.section }))) : [];
@@ -147,7 +163,8 @@ function analyzeUser() {
 
     return {
         info, currRating, solvedCount: solvedIds.size, solvedIds,
-        heat, activeDays, longest, dailyMission, tagCounts,
+        heat, activeDays, longest, currentStreak, strongestTopic, diffBuckets,
+        dailyMission, tagCounts, tagTried,
         ratings: (cfCache && cfCache.ratings) || []
     };
 }
@@ -224,22 +241,127 @@ function renderOverview(A) {
 
 function renderProfile(A) {
     const topTags = Object.entries(A.tagCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    const targetProgress = profile.dreamRating ? Math.min(100, Math.round((A.currRating / profile.dreamRating) * 100)) : null;
+    const maxTag = topTags.length ? topTags[0][1] : 1;
+    const targetProgress = profile.dreamRating ? Math.min(100, Math.round((A.currRating / profile.dreamRating) * 100)) : Math.min(100, Math.round((A.solvedCount / 150) * 100));
+    const socials = profile.socials || {};
+    const strongestLabel = A.strongestTopic ? `${A.strongestTopic[0]} (${A.strongestTopic[1]})` : "Need more ACs";
+    const diffTotal = Math.max(1, Object.values(A.diffBuckets).reduce((a, b) => a + b, 0));
 
-    return `<section class="dash-card">
+    const socialPills = [
+        socials.github ? `<a class="social-pill" href="${esc(socials.github.startsWith("http") ? socials.github : "https://github.com/" + socials.github)}" target="_blank" rel="noopener">GitHub &nearr;</a>` : "",
+        socials.linkedin ? `<a class="social-pill" href="${esc(socials.linkedin.startsWith("http") ? socials.linkedin : "https://linkedin.com/in/" + socials.linkedin)}" target="_blank" rel="noopener">LinkedIn &nearr;</a>` : "",
+        socials.email ? `<a class="social-pill" href="mailto:${esc(socials.email)}">${esc(socials.email)}</a>` : ""
+    ].filter(Boolean).join("");
+
+    return `
+    <section class="dash-card">
         <div class="dash-card-head">
-            <div>
-                <div class="dash-card-eyebrow">PROFILE</div>
-                <h2>${esc(profile.handle)} &mdash; ${esc(A.info.rank || "Unrated")}</h2>
-                <p class="sub">Track: ${esc(profile.track)} &middot; Discovered via ${esc(profile.source || "Direct")}</p>
+            <div class="prof-identity">
+                <img class="prof-avatar-lg" alt="Avatar" src="${esc(A.info.titlePhoto || A.info.avatar || "")}" />
+                <div>
+                    <div class="dash-card-eyebrow">COMPETITIVE PROFILE &middot; ${esc(profile.track)} TRACK</div>
+                    <h2>${esc(profile.handle)} &mdash; ${esc(A.info.rank || "Unrated")}</h2>
+                    <p class="sub">Rating ${A.currRating}${A.info.maxRating ? ` (Peak ${A.info.maxRating})` : ""} &middot; Discovered via ${esc(profile.source || "Direct")}</p>
+                    <div class="prof-socials">${socialPills || `<span class="sub">Connect your GitHub, LinkedIn, or Email below.</span>`}</div>
+                </div>
             </div>
             <a href="index.html?handle=${encodeURIComponent(profile.handle)}#workspaceSection" class="secondary" style="text-decoration:none;padding:9px 14px;border-radius:10px;">View Wrapped &rarr;</a>
         </div>
-        ${targetProgress !== null ? `<p class="sub" style="margin-bottom:14px;">Dream Rating Progress: <strong>${A.currRating} / ${profile.dreamRating}</strong> (${targetProgress}%)</p>` : ""}
-        <div class="simple-table">
-            ${topTags.map(([tag, cnt]) => `<div class="simple-row"><span>${esc(tag)}</span><strong>${cnt} solved</strong></div>`).join("") || `<div class="simple-row"><span>No solved tags cached yet.</span></div>`}
+
+        <div class="dash-stats-grid" style="margin-bottom:18px;">
+            <div class="dash-stat-box"><span>Daily Streak</span><strong>${A.currentStreak}d <small style="font-size:12px;color:var(--muted)">(best ${A.longest}d)</small></strong></div>
+            <div class="dash-stat-box"><span>Current Rating</span><strong>${A.currRating}</strong></div>
+            <div class="dash-stat-box"><span>Algo Problems Solved</span><strong>${A.solvedCount}</strong></div>
+            <div class="dash-stat-box"><span>Strongest Topic</span><strong style="font-size:16px">${esc(strongestLabel)}</strong></div>
+        </div>
+
+        <div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--muted);">
+                <span>${profile.dreamRating ? `Goal Progress (${A.currRating} / ${profile.dreamRating} rating)` : `Milestone Progress (${A.solvedCount} / 150 problems)`}</span>
+                <strong style="color:var(--text)">${targetProgress}%</strong>
+            </div>
+            <div class="prog-track"><div class="prog-fill" style="width:${targetProgress}%"></div></div>
+        </div>
+    </section>
+
+    <div class="prof-hero-grid">
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <div>
+                    <div class="dash-card-eyebrow">TOPIC MASTERY</div>
+                    <h2>Strongest Algorithmic Topics</h2>
+                </div>
+            </div>
+            <div class="simple-table">
+                ${topTags.map(([tag, cnt]) => {
+                    const w = Math.max(6, Math.round((cnt / maxTag) * 100));
+                    return `<div class="bar-row-dash">
+                        <span style="color:var(--text);font-weight:600;">${esc(tag)}</span>
+                        <div class="prog-track" style="margin:0"><div class="prog-fill" style="width:${w}%"></div></div>
+                        <span style="text-align:right;font-family:'JetBrains Mono',monospace;color:var(--muted)">${cnt} AC</span>
+                    </div>`;
+                }).join("") || `<p class="sub">No solved tags cached yet.</p>`}
+            </div>
+        </section>
+
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <div>
+                    <div class="dash-card-eyebrow">DIFFICULTY SPREAD</div>
+                    <h2>Solved by Rating Tier</h2>
+                </div>
+            </div>
+            <div class="simple-table">
+                ${Object.entries(A.diffBuckets).map(([tier, cnt]) => {
+                    const w = Math.max(4, Math.round((cnt / diffTotal) * 100));
+                    return `<div class="bar-row-dash">
+                        <span style="color:var(--text);font-weight:600;">${tier}</span>
+                        <div class="prog-track" style="margin:0"><div class="prog-fill" style="width:${w}%"></div></div>
+                        <span style="text-align:right;font-family:'JetBrains Mono',monospace;color:var(--muted)">${cnt}</span>
+                    </div>`;
+                }).join("")}
+            </div>
+        </section>
+    </div>
+
+    <section class="dash-card">
+        <div class="dash-card-head">
+            <div>
+                <div class="dash-card-eyebrow">CONNECT ACCOUNTS</div>
+                <h2>GitHub, LinkedIn &amp; Email</h2>
+                <p class="sub">Save your developer links to complete your ProSolve profile.</p>
+            </div>
+        </div>
+        <div class="social-form">
+            <input id="socGithub" placeholder="GitHub username or URL" value="${esc(socials.github || "")}" />
+            <input id="socLinkedin" placeholder="LinkedIn handle or URL" value="${esc(socials.linkedin || "")}" />
+            <input id="socEmail" placeholder="Email address" value="${esc(socials.email || "")}" />
+        </div>
+        <div style="margin-top:12px;display:flex;align-items:center;gap:12px;">
+            <button type="button" class="primary" onclick="saveProfileSocials()">Save Links</button>
+            <span id="socSaveMsg" class="sub" style="margin:0;"></span>
         </div>
     </section>`;
+}
+
+function saveProfileSocials() {
+    profile.socials = {
+        github: document.getElementById("socGithub").value.trim(),
+        linkedin: document.getElementById("socLinkedin").value.trim(),
+        email: document.getElementById("socEmail").value.trim()
+    };
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    try {
+        const db = JSON.parse(localStorage.getItem(USERS_DB_KEY) || "{}");
+        db[profile.handle.toLowerCase()] = profile;
+        localStorage.setItem(USERS_DB_KEY, JSON.stringify(db));
+    } catch (e) { }
+    renderTab();
+    const msg = document.getElementById("socSaveMsg");
+    if (msg) {
+        msg.style.color = "var(--good)";
+        msg.textContent = "Saved!";
+    }
 }
 
 function renderContest(A) {

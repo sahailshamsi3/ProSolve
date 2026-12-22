@@ -19,7 +19,7 @@
     <link rel="stylesheet" href="css/hero.css" />
 </head>
 
-<body>
+<body class="landing-black">
     <div class="opening-curtain" aria-hidden="true">
         <span class="opening-curtain-text">PROSOLVE</span>
     </div>
@@ -85,6 +85,44 @@
         <a href="#workspaceSection" class="hero-bottom-pill">
             <span>&#9776;</span> EXPLORE WRAPPED
         </a>
+    </section>
+
+    <!-- Competitive Programming Live Algorithm & Verdict Strip -->
+    <section class="cp-ticker-wrap reveal-on-scroll" aria-label="Competitive programming telemetry">
+        <div class="cp-ticker-track">
+            <span class="cp-pill ok">AC &middot; 15ms</span>
+            <span class="cp-pill">BINARY SEARCH &middot; O(log N)</span>
+            <span class="cp-pill ok">DIJKSTRA &middot; O(E log V)</span>
+            <span class="cp-pill">DYNAMIC PROGRAMMING &middot; O(N&middot;W)</span>
+            <span class="cp-pill ok">SEGMENT TREE &middot; O(log N)</span>
+            <span class="cp-pill">DSU &middot; &alpha;(N)</span>
+            <span class="cp-pill ok">2-SAT &middot; O(V + E)</span>
+            <span class="cp-pill">FFT &middot; O(N log N)</span>
+            <span class="cp-pill ok">AC &middot; 15ms</span>
+            <span class="cp-pill">BINARY SEARCH &middot; O(log N)</span>
+            <span class="cp-pill ok">DIJKSTRA &middot; O(E log V)</span>
+            <span class="cp-pill">DYNAMIC PROGRAMMING &middot; O(N&middot;W)</span>
+        </div>
+    </section>
+
+    <!-- Interactive Conway's Game of Life Simulation -->
+    <section class="gol-section reveal-on-scroll" aria-label="Conway's Game of Life">
+        <div class="gol-head">
+            <div>
+                <div class="gol-eyebrow">ALGORITHMIC SIMULATION &middot; CLICK CELLS TO SEED</div>
+                <h2>Conway&rsquo;s Game of Life</h2>
+                <p>Emergent complexity from 4 simple rules—just like mastering competitive programming from fundamentals.</p>
+            </div>
+            <div class="gol-controls">
+                <span id="golGen" class="gol-gen">GEN 0</span>
+                <button type="button" id="golToggleBtn" class="gol-btn" onclick="toggleGol()">Pause</button>
+                <button type="button" class="gol-btn" onclick="seedGolGlider()">Glider Gun</button>
+                <button type="button" class="gol-btn" onclick="randomizeGol()">Randomize</button>
+            </div>
+        </div>
+        <div class="gol-canvas-wrap">
+            <canvas id="golCanvas" width="960" height="240"></canvas>
+        </div>
     </section>
 
     <!-- What We Do -->
